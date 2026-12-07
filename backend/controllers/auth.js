@@ -41,12 +41,11 @@ export const createAuthController = ({ UserModel = User, now = () => new Date() 
       throw new ErrorResponse('Email and password are required', 400);
     }
 
-    const trimmedEmail = email.trim();
-    const cleanEmail = trimmedEmail.toLowerCase();
+    const cleanEmail = email.trim().toLowerCase();
     let user = await UserModel.findOne({ email: cleanEmail }).select('+password');
     // Fallback for unmigrated accounts whose stored email still has uppercase letters
-    if (!user && trimmedEmail !== cleanEmail) {
-      user = await UserModel.findOne({ email: trimmedEmail }).select('+password');
+    if (!user) {
+      user = await UserModel.findOne({ email: cleanEmail }).collation({ locale: 'en', strength: 2 }).select('+password');
       if (user) user.email = cleanEmail;
     }
     if (!user || !(await bcrypt.compare(password, user.password))) {
