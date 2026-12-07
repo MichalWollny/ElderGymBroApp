@@ -12,7 +12,7 @@ const titles = [
 ];
 
 // Karma needed to leave level 1, 2, 3, ...
-const thresholds = [200, 400, 800, 1600, 3200, 6400, 12800, 256000, 512000, 1024000];
+const thresholds = [200, 400, 800, 1600, 3200, 6400, 12800, 25600, 51200, 102400];
 
 export const calculateLevel = (points) => thresholds.filter((t) => points >= t).length + 1;
 

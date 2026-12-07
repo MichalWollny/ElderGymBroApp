@@ -6,7 +6,7 @@ import ErrorResponse from '../utils/ErrorResponse.js';
 const verifyToken = async (req, res, next) => {
   let uid;
   try {
-    ({ uid } = jwt.verify(req.cookies.token, process.env.JWT_SECRET));
+    ({ uid } = jwt.verify(req.cookies?.token, process.env.JWT_SECRET));
   } catch {
     throw new ErrorResponse('Please login', 401);
   }
