@@ -1,16 +1,10 @@
-import { CircularProgressbar } from 'react-circular-progressbar';
 import { useAuth } from '../../context/AuthProvider';
 import logoImage from '../icons/elderGymBroLogo.avif';
 
-const progressStyles = {
-  root: { width: '100%' },
-  path: { stroke: '#9d174d', strokeLinecap: 'round', transition: 'stroke-dashoffset 0.5s ease 0s' },
-  trail: { stroke: '#14b8a6' },
-  text: { fill: '#3e98c7', fontSize: 45, dominantBaseline: 'middle', textAnchor: 'middle' },
-};
-
 const UserBar = () => {
   const { userData, isLoggedIn } = useAuth();
+  const progress = Math.round(userData.awards?.progress ?? 0);
+  const level = userData.awards?.level ?? 1;
 
   return (
     <nav className="font-cthulhumbus fixed inset-x-0 top-0 z-50 mx-auto flex w-full max-w-2xl cursor-default items-center justify-between bg-gray-900 py-2 shadow-md select-none">
@@ -30,17 +24,17 @@ const UserBar = () => {
         ) : (
           <p className="text-center text-teal-700">Loading...</p>
         )}
-        <div className="-mt-2 ml-12 flex flex-col justify-center">
-          <div className="mx-auto mt-4 w-8 sm:w-12 md:w-16">
+        <div className="-mt-2 ml-12 flex flex-col items-center justify-center">
+          <div className="mx-auto mt-3">
             {isLoggedIn ? (
-              <CircularProgressbar
-                value={userData.awards?.progress}
-                text={userData.awards?.level}
-                styles={progressStyles}
-                background
-                strokeWidth={15}
-                backgroundPadding={0}
-              />
+              <div
+                className="radial-progress border-2 border-teal-500 bg-sky-500/15 text-sm font-bold text-pink-800 sm:text-lg"
+                style={{ '--value': progress, '--size': '3rem', '--thickness': '5px' }}
+                role="progressbar"
+                aria-valuenow={progress}
+                aria-label={`Karma level ${level}`}>
+                <span className="text-sky-400">{level}</span>
+              </div>
             ) : (
               <p className="text-center text-teal-500">Loading...</p>
             )}

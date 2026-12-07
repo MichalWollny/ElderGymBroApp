@@ -1,10 +1,13 @@
 import { useState } from 'react';
+import { useAuth } from '../context/AuthProvider';
 import { exerciseImage, workoutImage } from '../utils/images';
 
 const Toggle = ({ open, onClick }) => (
-  <div
+  <button
+    type="button"
+    aria-expanded={open}
     onClick={onClick}
-    className="mt-2 flex cursor-pointer flex-row justify-center rounded-md border-2 border-pink-800 bg-linear-to-tr from-gray-900 via-pink-900 to-zinc-900 text-center">
+    className="mt-2 flex w-full cursor-pointer flex-row justify-center rounded-md border-2 border-pink-800 bg-linear-to-tr from-gray-900 via-pink-900 to-zinc-900 text-center">
     <svg
       className={`size-8 text-teal-500 ${open ? 'rotate-180' : ''}`}
       xmlns="http://www.w3.org/2000/svg"
@@ -14,7 +17,7 @@ const Toggle = ({ open, onClick }) => (
       stroke="currentColor">
       <path strokeLinecap="round" strokeLinejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
     </svg>
-  </div>
+  </button>
 );
 
 const Field = ({ label, children }) => (
@@ -28,7 +31,7 @@ const Field = ({ label, children }) => (
 const Exercise = ({ exercise, open, onToggle, className }) => (
   <div className={className}>
     <h6 className="mb-2 flex justify-center rounded-md text-base font-bold text-teal-500">{exercise.name}</h6>
-    <img src={exerciseImage(exercise.name)} alt={exercise.name} className="rounded-md" />
+    <img src={exerciseImage(exercise.name)} alt={exercise.name} loading="lazy" className="rounded-md" />
     <Toggle open={open} onClick={onToggle} />
     {open && (
       <div className="mt-2">
@@ -52,7 +55,8 @@ const Exercise = ({ exercise, open, onToggle, className }) => (
   </div>
 );
 
-const Workouts = ({ workouts }) => {
+const Workouts = () => {
+  const { workouts } = useAuth();
   const [openPlan, setOpenPlan] = useState(null);
   const [openDay, setOpenDay] = useState(null);
   const [openExercise, setOpenExercise] = useState(null);
@@ -66,7 +70,7 @@ const Workouts = ({ workouts }) => {
 
       {workouts.map((plan) => (
         <div key={plan.id} className="mb-2">
-          <div className="card m-4 cursor-pointer rounded-lg border-4 border-solid border-teal-800 bg-zinc-800 p-2 shadow-md">
+          <div className="card m-4 rounded-lg border-4 border-solid border-teal-800 bg-zinc-800 p-2 shadow-md">
             <div className="max-w-screen-sm rounded-t-lg">
               <h5 className="font-cthulhumbus mb-2 rounded-t-sm pb-1 text-center text-xl font-bold text-teal-500 shadow-2xl">
                 {plan.name}

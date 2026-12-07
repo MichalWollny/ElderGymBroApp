@@ -1,8 +1,10 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import { toast } from 'react-toastify';
-import { api } from '../../utils/api';
 import { Box, Modal } from '@mui/material';
+import { useAuth } from '../../context/AuthProvider';
+import { GENDERS } from '../../data/profileChoices';
+import { getAdjacentSteps } from '../../data/onboarding';
 import maleImage from '../../assets/images/gender/male.avif';
 import femaleImage from '../../assets/images/gender/female.avif';
 import eldritchHorrorImage from '../../assets/images/gender/horror.avif';
@@ -10,13 +12,14 @@ import blobImage from '../../assets/images/gender/blob.avif';
 import otherImage from '../../assets/images/gender/other.avif';
 import { BackLink, OnboardingSteps } from '../../assets/components/Navigation';
 
-const genders = [
-  { name: 'Male', value: 'male', image: maleImage, mundane: true },
-  { name: 'Female', value: 'female', image: femaleImage, mundane: true },
-  { name: 'Eldritch', value: 'elder thing', image: eldritchHorrorImage },
-  { name: 'Blob', value: 'blob', image: blobImage },
-  { name: 'Other', value: 'other', image: otherImage },
-];
+const genderImages = {
+  male: maleImage,
+  female: femaleImage,
+  'elder thing': eldritchHorrorImage,
+  blob: blobImage,
+  other: otherImage,
+};
+const genders = GENDERS.map((g) => ({ ...g, image: genderImages[g.value] }));
 
 const mundaneMessages = [
   'The elder gods do not approve of your boring choice',
@@ -41,6 +44,9 @@ const approvedMessages = [
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
 const GenderWar = () => {
+  const { pathname } = useLocation();
+  const { prev, next } = getAdjacentSteps(pathname);
+  const { updateProfile } = useAuth();
   const navigate = useNavigate();
   const [selected, setSelected] = useState(null); // { ...gender, message }
 
@@ -48,8 +54,8 @@ const GenderWar = () => {
 
   const choose = async () => {
     try {
-      await api('/profile/me/gender', { method: 'PATCH', body: { gender: selected.value } });
-      navigate('/setup');
+      await updateProfile({ gender: selected.value });
+      navigate(next);
     } catch {
       toast.error('Could not save your choice');
     }
@@ -57,7 +63,7 @@ const GenderWar = () => {
 
   return (
     <div className="min-h-svh bg-linear-to-br from-black to-blue-950 text-gray-200">
-      <BackLink to="/whatsyourgoal" />
+      <BackLink to={prev} />
       <div className="flex flex-row justify-center">
         <h2 className="font-cthulhumbus bg-linear-to-br from-white to-gray-400 bg-clip-text p-2 text-center text-2xl/tight font-medium text-transparent sm:text-3xl/9 md:text-4xl/10">
           Choose your gender
@@ -67,14 +73,14 @@ const GenderWar = () => {
       <div className="grid grid-cols-2 gap-3 p-5 lg:grid-cols-3">
         {genders.map((gender) => (
           <div
-            key={gender.name}
+            key={gender.value}
             className="mx-auto max-w-xs transform cursor-pointer overflow-hidden rounded-sm border-teal-800 bg-linear-to-tr from-gray-900 via-pink-900 to-zinc-900 object-cover text-gray-800 shadow-lg transition duration-500 hover:scale-105"
             onClick={() =>
               setSelected({ ...gender, message: pick(gender.mundane ? mundaneMessages : approvedMessages) })
             }>
-            <img className="w-full" src={gender.image} alt={gender.name} />
+            <img className="w-full" src={gender.image} alt={gender.label} />
             <div className="px-6 py-2 text-center">
-              <div className="font-cthulhumbus text-lg font-bold text-teal-500">{gender.name}</div>
+              <div className="font-cthulhumbus text-lg font-bold text-teal-500">{gender.label}</div>
             </div>
           </div>
         ))}
@@ -104,24 +110,26 @@ const GenderWar = () => {
               <div className="px-6 py-2 text-center">
                 <div className="font-cthulhumbus text-lg font-bold text-teal-500">{selected.message}</div>
               </div>
-              <img className={selected.mundane ? 'grayscale' : ''} src={selected.image} alt={selected.name} />
+              <img className={selected.mundane ? 'grayscale' : ''} src={selected.image} alt={selected.label} />
               <div className="px-6 py-2 text-center">
                 <div
                   className={`font-cthulhumbus text-lg font-bold text-teal-500 ${selected.mundane ? 'grayscale' : ''}`}>
-                  {selected.name}
+                  {selected.label}
                 </div>
                 <div className="mt-2 flex justify-between">
-                  <button className="rounded-sm bg-gray-800 px-2 text-white hover:bg-gray-700" onClick={close}>
+                  <button type="button" className="rounded-sm bg-gray-800 px-2 text-white hover:bg-gray-700" onClick={close}>
                     Close
                   </button>
                   {selected.mundane ? (
                     <button
+                      type="button"
                       className="rounded-sm bg-red-500 px-4 py-2 font-semibold text-white transition duration-300 hover:bg-red-600"
                       onClick={close}>
                       Denied
                     </button>
                   ) : (
                     <button
+                      type="button"
                       onClick={choose}
                       className="rounded-sm bg-teal-500 px-4 py-2 font-semibold text-white transition duration-300 hover:bg-teal-600">
                       This is me

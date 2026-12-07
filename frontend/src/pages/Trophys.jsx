@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'react-toastify';
 import { Box, IconButton, LinearProgress, Modal, Typography } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
+import { useAuth } from '../context/AuthProvider';
+import { computeUnlockedTrophies } from '../utils/progressStats';
 import trophyIcon from '../assets/icons/trophy.svg';
 import cuteCthulhu from '../assets/images/cuteCthulhu.avif';
 import firstWorkoutDone from '../assets/images/firstworkoutdone.avif';
@@ -17,41 +19,43 @@ const achievements = [
     id: 2,
     name: 'Joined the Cult!',
     imageUrl: firstWorkoutDone,
-    requirements: 'Finished a workout plan from another Cultist.',
+    requirements: 'Complete at least 5 exercises in one workout day',
   },
-  { id: 3, name: 'Training at night', imageUrl: trainingNight, requirements: 'Start a workout between 10 pm and 2 am' },
-  { id: 4, name: 'Chestday', imageUrl: chestDay, requirements: 'Chest workout on Mondays' },
+  { id: 3, name: 'Training at night', imageUrl: trainingNight, requirements: 'Log an exercise between 10 pm and 2 am' },
+  { id: 4, name: 'Chestday', imageUrl: chestDay, requirements: 'Log a chest exercise on a Monday' },
   {
     id: 5,
     name: 'Weekend Workout Cultist',
     imageUrl: weekendWorkout,
-    requirements: 'Finish your Workout on Saturday/Sunday',
+    requirements: 'Log an exercise on Saturday or Sunday',
   },
   {
     id: 6,
     name: 'First Incantation of Fitness',
     imageUrl: firstPlanCreated,
-    requirements: 'Create your first personalized workout plan',
+    requirements: 'Complete your onboarding ritual',
   },
-  { id: 7, name: 'Beginner Gains', imageUrl: cuteCthulhu, requirements: 'First Workout completed' },
+  { id: 7, name: 'Beginner Gains', imageUrl: cuteCthulhu, requirements: 'Log your first completed exercise' },
 ];
 
-// Unlocked achievement ids
-const unlocked = [1, 6];
-const progress = (unlocked.length / achievements.length) * 100;
-let announced = false; // toast the unlocks once per page load
+// Track announced unlocks per user id so switching accounts in one tab announces properly
+const announcedUsers = new Set();
 
 const Trophys = () => {
+  const { userData } = useAuth();
   const [selected, setSelected] = useState(null);
+  const unlocked = useMemo(() => computeUnlockedTrophies(userData), [userData]);
+  const progress = (unlocked.length / achievements.length) * 100;
 
   useEffect(() => {
-    if (announced) return;
-    announced = true;
+    const userKey = userData._id;
+    if (!userKey || announcedUsers.has(userKey)) return;
+    announcedUsers.add(userKey);
     achievements.filter((a) => unlocked.includes(a.id)).forEach((a) => toast.success(`🏆 ${a.name}`));
-  }, []);
+  }, [userData._id, unlocked]);
 
   return (
-    <div className="min-h-screen bg-linear-to-br from-black to-blue-950 pt-20">
+    <div className="min-h-screen bg-linear-to-br from-black to-blue-950 pt-20 pb-20">
       <div className="flex flex-row justify-center">
         <h2 className="font-cthulhumbus cursor-default bg-linear-to-br from-white to-gray-400 bg-clip-text py-2 text-center text-3xl/tight font-medium text-transparent sm:py-4 md:pt-8 md:text-4xl/10">
           Trophies
@@ -79,6 +83,7 @@ const Trophys = () => {
             <img
               src={achievement.imageUrl}
               alt={achievement.name}
+              loading="lazy"
               className={`mb-2 size-32 rounded-full ring-4 ring-pink-800 ring-offset-teal-800 ${unlocked.includes(achievement.id) ? '' : 'opacity-30 ring-gray-700'}`}
             />
             <span className="font-cthulhumbus text-center text-sm">{achievement.name}</span>

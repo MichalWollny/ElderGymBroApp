@@ -1,10 +1,14 @@
+const API_BASE = import.meta.env.VITE_API_URL ?? '/api';
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // Render's free instance sleeps when idle and needs about a minute to wake. Meanwhile the Netlify
 // proxy times out (5xx) or Render serves a loading page, so only a 204 from /health counts as awake.
 export const backendReady = (async () => {
   while (true) {
-    const res = await fetch(import.meta.env.VITE_API_URL + '/health', { cache: 'no-store' }).catch(() => null);
+    const res = await fetch(`${API_BASE}/health`, {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(10_000),
+    }).catch(() => null);
     if (res?.status === 204) return;
     await sleep(3000);
   }
@@ -16,7 +20,7 @@ export const api = async (path, { method = 'GET', body } = {}) => {
   // Hold requests until the backend is awake instead of letting them time out
   await backendReady;
   const isJson = body !== undefined && !(body instanceof FormData);
-  const res = await fetch(import.meta.env.VITE_API_URL + path, {
+  const res = await fetch(`${API_BASE}${path}`, {
     method,
     credentials: 'include',
     headers: isJson ? { 'Content-Type': 'application/json' } : undefined,

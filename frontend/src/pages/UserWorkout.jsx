@@ -3,48 +3,57 @@ import { useNavigate } from 'react-router';
 import Confetti from 'react-confetti';
 import { toast } from 'react-toastify';
 import { useAuth } from '../context/AuthProvider';
-import { api } from '../utils/api';
 import Carousel from '../assets/components/Carousel';
 import UserActiveExercise from './UserActiveExercise';
 import { exerciseImage } from '../utils/images';
 import doneImage from '../assets/images/finished.avif';
 
-const UserWorkout = ({ workouts }) => {
-  const { userData } = useAuth();
+const UserWorkout = () => {
+  const { userData, completeExercise, skipExercise } = useAuth();
   const navigate = useNavigate();
   const sliderRef = useRef(null);
   const [selectedIndex, setSelectedIndex] = useState(0);
-  const [completed, setCompleted] = useState([]); // indices of finished or skipped exercises
-  const [karmaPoints, setKarmaPoints] = useState(0);
+  const [sessionKarma, setSessionKarma] = useState(0);
 
-  const activeWorkout = workouts.find((w) => w.id === Number(userData.activeWorkoutId));
-  if (!activeWorkout) return <div>Loading...</div>;
+  const session = userData.workoutSession;
+  if (!session || !session.exercises?.length) return <div>Loading...</div>;
 
-  const { exercises } = activeWorkout;
-  const exercise = exercises[selectedIndex];
-  const allDone = exercises.every((_, i) => completed.includes(i));
+  const { exercises, activeWorkoutId, splitDay, completedExerciseIds = [], skippedExerciseIds = [], isCompleted } =
+    session;
+  const safeIndex = Math.min(selectedIndex, exercises.length - 1);
+  const exercise = exercises[safeIndex];
+  const doneIds = new Set([...completedExerciseIds, ...skippedExerciseIds]);
+  const maxKarma = exercises.length * 10;
 
-  // Mark the current exercise done and move on to the next one
-  const finishExercise = () => {
-    if (!completed.includes(selectedIndex)) setCompleted([...completed, selectedIndex]);
-    if (selectedIndex < exercises.length - 1) sliderRef.current.slickGoTo(selectedIndex + 1);
+  const advanceToNext = (currentIndex) => {
+    if (currentIndex < exercises.length - 1) sliderRef.current?.slickGoTo(currentIndex + 1);
   };
 
-  const completeExercise = async (sets) => {
+  const handleComplete = async (sets) => {
     try {
-      const data = await api(`/me/workouttracking/addExerciseProgress/${activeWorkout.id}`, {
-        method: 'POST',
-        body: {
-          exerciseId: exercise.id,
-          exerciseName: exercise.name,
-          sets,
-        },
+      const { karma } = await completeExercise(activeWorkoutId, {
+        exerciseId: exercise.id,
+        exerciseName: exercise.name,
+        sets,
       });
-      setKarmaPoints(karmaPoints + data.karma);
-      toast.success(`✨ ${data.karma} dark blessings received!`, { autoClose: 2000 });
-      finishExercise();
+      if (karma > 0) {
+        setSessionKarma((k) => k + karma);
+        toast.success(`✨ ${karma} dark blessings received!`, { autoClose: 2000 });
+      } else {
+        toast.info('Sets updated!', { autoClose: 1500 });
+      }
+      advanceToNext(safeIndex);
     } catch {
       toast.error('Could not save this exercise');
+    }
+  };
+
+  const handleSkip = async () => {
+    try {
+      await skipExercise(activeWorkoutId, exercise.id);
+      advanceToNext(safeIndex);
+    } catch {
+      toast.error('Could not skip this exercise');
     }
   };
 
@@ -53,20 +62,22 @@ const UserWorkout = ({ workouts }) => {
       <div className="fixed inset-x-0 top-0 z-50 mx-auto max-w-2xl bg-black p-0 text-center text-white shadow-md">
         <div className="flex items-center justify-center">
           <span className="mr-2">Karma</span>
-          <progress className="progress progress-accent w-56" value={karmaPoints} max="100"></progress>
-          <span className="ml-2">+ {karmaPoints} pts</span>
+          <progress className="progress progress-accent w-56" value={sessionKarma} max={maxKarma}></progress>
+          <span className="ml-2">+ {sessionKarma} pts</span>
         </div>
       </div>
       <div className="mt-6 w-full max-w-screen-sm">
-        <h2 className="font-cthulhumbus px-4 py-2 text-center text-xl text-white">Exercise List</h2>
+        <h2 className="font-cthulhumbus px-4 py-2 text-center text-xl text-white">
+          Exercise List{splitDay ? ` — Day ${splitDay}` : ''}
+        </h2>
         <div className="pb-6">
           <Carousel className="max-w-full" ref={sliderRef} beforeChange={(_, next) => setSelectedIndex(next)}>
-            {exercises.map((ex, index) => (
+            {exercises.map((ex) => (
               <div key={ex.id} className="carousel-item flex flex-col items-center px-2">
                 <img
                   src={exerciseImage(ex.name)}
                   alt={ex.name}
-                  className={`h-auto w-full max-w-xs rounded-md ${completed.includes(index) ? 'grayscale' : ''}`}
+                  className={`h-auto w-full max-w-xs rounded-md ${doneIds.has(ex.id) ? 'grayscale' : ''}`}
                 />
                 <p className="mt-2 text-center text-xs text-white">{ex.name}</p>
               </div>
@@ -77,11 +88,11 @@ const UserWorkout = ({ workouts }) => {
       <UserActiveExercise
         key={exercise.id}
         exercise={exercise}
-        isCompleted={completed.includes(selectedIndex)}
-        onComplete={completeExercise}
-        onSkip={finishExercise}
+        isCompleted={doneIds.has(exercise.id)}
+        onComplete={handleComplete}
+        onSkip={handleSkip}
       />
-      {allDone && (
+      {isCompleted && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75">
           <Confetti
             width={window.innerWidth}
@@ -92,10 +103,15 @@ const UserWorkout = ({ workouts }) => {
           />
           <div className="relative z-10 w-full max-w-sm rounded-lg bg-white p-6 shadow-lg">
             <h2 className="text-center text-2xl font-bold text-green-500">Well done!</h2>
-            <p className="mt-4 text-center text-green-500">You have completed all exercises.</p>
-            <p className="pb-4 text-center text-green-500">Total Karma Points Collected: {karmaPoints}</p>
+            <p className="mt-4 text-center text-green-500">
+              You have completed today&apos;s exercises{splitDay ? ` (Day ${splitDay})` : ''}.
+            </p>
+            <p className="pb-4 text-center text-green-500">Total Karma Points Collected: {sessionKarma}</p>
             <img src={doneImage} alt="Well done" className="mx-auto mb-4 size-32" />
-            <button className="mt-6 w-full rounded-md bg-green-500 py-2 text-white" onClick={() => navigate('/home')}>
+            <button
+              type="button"
+              className="mt-6 w-full rounded-md bg-green-500 py-2 text-white"
+              onClick={() => navigate('/home')}>
               Completed
             </button>
           </div>

@@ -1,15 +1,16 @@
 import { Link, useLocation } from 'react-router';
-import { AiOutlineHome } from 'react-icons/ai';
-import { PiBarbell } from 'react-icons/pi';
-import { BsBarChart } from 'react-icons/bs';
-import { GoPerson, GoTrophy } from 'react-icons/go';
+import HomeOutlinedIcon from '@mui/icons-material/HomeOutlined';
+import FitnessCenterIcon from '@mui/icons-material/FitnessCenter';
+import BarChartIcon from '@mui/icons-material/BarChart';
+import EmojiEventsOutlinedIcon from '@mui/icons-material/EmojiEventsOutlined';
+import PersonOutlineIcon from '@mui/icons-material/PersonOutlined';
 
 const navItems = [
-  { label: 'Home', icon: <AiOutlineHome />, path: '/home' },
-  { label: 'Workouts', icon: <PiBarbell />, path: '/workouts' },
-  { label: 'Progress', icon: <BsBarChart />, path: '/progress' },
-  { label: 'Trophies', icon: <GoTrophy />, path: '/trophys' },
-  { label: 'Profile', icon: <GoPerson />, path: '/profile' },
+  { label: 'Home', icon: <HomeOutlinedIcon />, path: '/home' },
+  { label: 'Workouts', icon: <FitnessCenterIcon />, path: '/workouts' },
+  { label: 'Progress', icon: <BarChartIcon />, path: '/progress' },
+  { label: 'Trophies', icon: <EmojiEventsOutlinedIcon />, path: '/trophys' },
+  { label: 'Profile', icon: <PersonOutlineIcon />, path: '/profile' },
 ];
 
 const BottomNav = () => {
@@ -21,7 +22,7 @@ const BottomNav = () => {
           key={item.path}
           to={item.path}
           className={`flex flex-col items-center text-xs ${item.path === pathname ? 'text-teal-300' : 'text-gray-400'}`}>
-          <div className="text-2xl">{item.icon}</div>
+          <div className="flex items-center justify-center text-2xl">{item.icon}</div>
           <span>{item.label}</span>
         </Link>
       ))}

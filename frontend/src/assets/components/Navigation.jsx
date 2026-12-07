@@ -1,4 +1,5 @@
 import { Link, useLocation } from 'react-router';
+import { ONBOARDING_STEPS } from '../../data/onboarding';
 
 export const BackLink = ({ to, className = '' }) => (
   <div className={`flex flex-row justify-start ${className}`}>
@@ -16,23 +17,21 @@ export const BackLink = ({ to, className = '' }) => (
   </div>
 );
 
-const steps = [
-  ['/startyourjourney', 'Start'],
-  ['/setyourgrind', 'Grind?'],
-  ['/whatsyourgoal', 'Goal?'],
-  ['/gender', 'Being?'],
-  ['/setup', 'Go!'],
-];
-
 export const OnboardingSteps = () => {
   const { pathname } = useLocation();
   return (
     <ul className="steps">
-      {steps.map(([to, label]) => (
-        <li key={to} className={`step text-xs ${to === pathname ? 'step-info' : ''}`}>
-          {to === pathname ? label : <Link to={to}>{label}</Link>}
-        </li>
-      ))}
+      {ONBOARDING_STEPS.map(({ path, label }) => {
+        const isCurrent = path === pathname;
+        return (
+          <li
+            key={path}
+            aria-current={isCurrent ? 'step' : undefined}
+            className={`step text-xs ${isCurrent ? 'step-info' : ''}`}>
+            {isCurrent ? label : <Link to={path}>{label}</Link>}
+          </li>
+        );
+      })}
     </ul>
   );
 };

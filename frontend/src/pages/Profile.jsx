@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router';
-import { api } from '../utils/api';
 import { Box, Button, FormControl, InputLabel, MenuItem, Select, TextField } from '@mui/material';
 import { toast } from 'react-toastify';
 import { useAuth } from '../context/AuthProvider';
+import { GENDERS } from '../data/profileChoices';
 import logoutIcon from '../assets/icons/logout1.avif';
 
 const textFields = [
@@ -14,31 +14,25 @@ const textFields = [
 ];
 
 const Profile = () => {
-  const { userData, setUserData, checkUser } = useAuth();
+  const { userData, updateProfile, uploadAvatar, logout } = useAuth();
   const navigate = useNavigate();
   const [form, setForm] = useState(null); // null = not editing
-
-  useEffect(() => {
-    checkUser();
-  }, [checkUser]);
+  const [saving, setSaving] = useState(false);
 
   const handleImageChange = async (e) => {
-    const body = new FormData();
-    body.append('avatar', e.target.files[0]);
+    const file = e.target.files?.[0];
+    if (!file) return;
     try {
-      const data = await api('/profile/me/avatar', { method: 'PATCH', body });
-      setUserData((user) => ({ ...user, avatar: data.avatar }));
-    } catch {
-      toast.error('Failed to upload avatar');
+      await uploadAvatar(file);
+    } catch (error) {
+      toast.error(error.message || 'Failed to upload avatar');
     }
   };
 
   const logOut = async () => {
     try {
-      await api('/auth/logout', { method: 'POST' });
-      // Clearing the auth state here would make PrivateRoute redirect to /accessdenied first;
-      // the login page's checkUser resets it once the cookie is gone
-      navigate('/login');
+      await logout();
+      navigate('/login', { replace: true });
     } catch {
       toast.error('Logout failed');
     }
@@ -57,22 +51,25 @@ const Profile = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (saving) return;
+    setSaving(true);
     try {
-      await api('/profile/me/profileupdate', { method: 'PATCH', body: form });
-      await checkUser();
+      await updateProfile(form);
       setForm(null);
     } catch (error) {
       toast.error(
         error.status === 409
           ? 'Username already exists. Please choose a different one.'
-          : 'Failed to update profile. Please try again later.',
+          : error.message || 'Failed to update profile. Please try again later.',
       );
+    } finally {
+      setSaving(false);
     }
   };
 
   if (form) {
     return (
-      <div className="min-h-screen bg-linear-to-br from-black to-blue-950 pt-20 text-gray-200">
+      <div className="min-h-screen bg-linear-to-br from-black to-blue-950 pt-20 pb-24 text-gray-200">
         <div className="flex flex-row justify-center">
           <h1 className="font-cthulhumbus cursor-default bg-linear-to-br from-white to-gray-400 bg-clip-text py-2 text-center text-3xl/tight font-medium text-transparent sm:py-4 md:pt-8 md:text-4xl/10">
             Edit Profile
@@ -101,15 +98,19 @@ const Profile = () => {
               <InputLabel id="gender-label">Gender</InputLabel>
               <Select labelId="gender-label" id="Gender" name="gender" value={form.gender} onChange={handleChange}>
                 <MenuItem value="">-- Clear Field --</MenuItem>
-                <MenuItem value="male">Male</MenuItem>
-                <MenuItem value="female">Female</MenuItem>
-                <MenuItem value="elder thing">Elder Thing</MenuItem>
-                <MenuItem value="blob">Blob</MenuItem>
-                <MenuItem value="other">Other</MenuItem>
+                {GENDERS.map((g) => (
+                  <MenuItem key={g.value} value={g.value}>
+                    {g.label}
+                  </MenuItem>
+                ))}
               </Select>
             </FormControl>
-            <Button type="submit" variant="contained" sx={{ mt: 3, mb: 2, backgroundColor: 'teal', color: 'white' }}>
-              Save
+            <Button
+              type="submit"
+              variant="contained"
+              disabled={saving}
+              sx={{ mt: 3, mb: 2, backgroundColor: 'teal', color: 'white' }}>
+              {saving ? 'Saving...' : 'Save'}
             </Button>
             <Button
               type="button"
@@ -125,7 +126,7 @@ const Profile = () => {
   }
 
   return (
-    <div className="relative min-h-screen bg-linear-to-br from-black to-blue-950 pt-20 text-gray-200">
+    <div className="relative min-h-screen bg-linear-to-br from-black to-blue-950 pt-20 pb-24 text-gray-200">
       <div className="flex flex-row justify-center">
         <h2 className="font-cthulhumbus cursor-default bg-linear-to-br from-white to-gray-400 bg-clip-text py-2 text-center text-3xl/tight font-medium text-transparent sm:py-4 md:pt-8 md:text-4xl/10">
           Profile
@@ -185,9 +186,9 @@ const Profile = () => {
           sx={{ mt: 4, mb: 2, backgroundColor: '#831843', color: 'white', textTransform: 'none' }}>
           Edit Profile
         </Button>
-        <div className="absolute top-0 right-4">
-          <img src={logoutIcon} className="w-16 cursor-pointer" alt="Logout" onClick={logOut} />
-        </div>
+        <button type="button" aria-label="Logout" onClick={logOut} className="absolute top-0 right-4">
+          <img src={logoutIcon} className="w-16" alt="Logout" />
+        </button>
       </div>
     </div>
   );

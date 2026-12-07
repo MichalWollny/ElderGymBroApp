@@ -1,44 +1,47 @@
-import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useNavigate } from 'react-router';
 import { api } from '../utils/api';
+import { createHttpSessionAdapter, createSessionStore } from './sessionStore';
 
-const AuthContext = createContext();
+const AuthContext = createContext(null);
 
 export const useAuth = () => useContext(AuthContext);
 
-// For public pages: send an already logged-in user to /home.
+// For public pages: send an already logged-in user straight to /home.
 export const useRedirectIfLoggedIn = () => {
-  const { isLoggedIn, checkUser } = useAuth();
+  const { isLoggedIn } = useAuth();
   const navigate = useNavigate();
   useEffect(() => {
-    checkUser();
-  }, [checkUser]);
-  useEffect(() => {
-    if (isLoggedIn) navigate('/home');
+    if (isLoggedIn) navigate('/home', { replace: true });
   }, [isLoggedIn, navigate]);
 };
 
-export const AuthProvider = ({ children }) => {
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
-  const [userData, setUserData] = useState({});
+export const AuthProvider = ({ children, adapter }) => {
+  const [store] = useState(() => createSessionStore(adapter ?? createHttpSessionAdapter(api)));
+  const snapshot = useSyncExternalStore(store.subscribe, store.getSnapshot);
 
-  // Fetches the current user (the auth cookie is httpOnly, so the API is the only way to know).
-  const checkUser = useCallback(async () => {
-    try {
-      const data = await api('/profile/me');
-      setIsLoggedIn(true);
-      setUserData(data);
-      return data;
-    } catch {
-      setIsLoggedIn(false);
-      setUserData({});
-      return {};
-    }
-  }, []);
+  useEffect(() => {
+    store.refreshSession();
+  }, [store]);
 
-  return (
-    <AuthContext.Provider value={{ isLoggedIn, userData, setIsLoggedIn, setUserData, checkUser }}>
-      {children}
-    </AuthContext.Provider>
+  const value = useMemo(
+    () => ({
+      status: snapshot.status,
+      isLoggedIn: snapshot.status === 'authenticated',
+      userData: snapshot.userData,
+      workouts: snapshot.workouts,
+      refreshSession: store.refreshSession,
+      login: store.login,
+      logout: store.logout,
+      updateProfile: store.updateProfile,
+      uploadAvatar: store.uploadAvatar,
+      selectWorkout: store.selectWorkout,
+      startWorkout: store.startWorkout,
+      completeExercise: store.completeExercise,
+      skipExercise: store.skipExercise,
+    }),
+    [snapshot, store],
   );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };

@@ -1,19 +1,22 @@
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import Button from '@mui/material/Button';
 import { toast } from 'react-toastify';
 import setUp from '../../assets/images/startYourJourney.avif';
 import { useAuth } from '../../context/AuthProvider';
+import { getAdjacentSteps, isOnboardingComplete } from '../../data/onboarding';
 import { BackLink, OnboardingSteps } from '../../assets/components/Navigation';
 
 function SetUp() {
+  const { pathname } = useLocation();
+  const { prev, next } = getAdjacentSteps(pathname);
   const navigate = useNavigate();
-  const { checkUser } = useAuth();
+  const { userData, refreshSession } = useAuth();
 
   const handleStartClick = async () => {
-    const { gender, fitnessLevel, workoutAim } = await checkUser();
-    if (gender && fitnessLevel && workoutAim) {
+    const latest = isOnboardingComplete(userData) ? userData : await refreshSession();
+    if (isOnboardingComplete(latest)) {
       toast.success('🎉 All set up. Happy grinding.');
-      navigate('/home');
+      navigate(next);
     } else {
       toast.info('🚀 Answer all questions');
     }
@@ -21,7 +24,7 @@ function SetUp() {
 
   return (
     <div className="min-h-screen bg-linear-to-tr from-gray-900 via-pink-900 to-zinc-900 text-teal-500">
-      <BackLink to="/gender" className="bg-gray-950" />
+      <BackLink to={prev} className="bg-gray-950" />
       <img src={setUp} alt="Start Your Journey" className="h-[45svh] w-full object-cover" />
       <p className="mt-4 text-center text-4xl font-semibold text-teal-400">
         Consistency is <br /> the key to progress.

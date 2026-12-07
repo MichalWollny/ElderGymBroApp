@@ -3,42 +3,40 @@ import { Link, useNavigate } from 'react-router';
 import { Button, TextField } from '@mui/material';
 import { toast } from 'react-toastify';
 import { useAuth } from '../context/AuthProvider';
-import { api } from '../utils/api';
+import { getPostLoginRoute, isOnboardingComplete } from '../data/onboarding';
 import { AuthLayout, PasswordField } from '../assets/components/Cosmos';
 
 function LoginForm() {
-  const { isLoggedIn, checkUser, userData } = useAuth();
+  const { isLoggedIn, userData, login } = useAuth();
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [checked, setChecked] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
+  // If already logged in, send straight to home or onboarding
   useEffect(() => {
-    checkUser().then(() => setChecked(true));
-  }, [checkUser]);
-
-  // Once logged in, continue onboarding or go home
-  useEffect(() => {
-    if (!checked || !isLoggedIn) return;
-    const { gender, fitnessLevel, workoutAim } = userData;
-    if (gender && fitnessLevel && workoutAim) {
-      toast.success('🎉 Welcome back. Happy grinding', { autoClose: 1000 });
-      navigate('/home');
-    } else {
-      if (!gender && !fitnessLevel && !workoutAim) toast.success('🏆 Successfully logged in! Welcome mortal');
-      else toast.info('🚀 Finish your onboarding');
-      navigate('/startyourjourney');
-    }
-  }, [checked, isLoggedIn, userData, navigate]);
+    if (isLoggedIn) navigate(getPostLoginRoute(userData), { replace: true });
+  }, [isLoggedIn, userData, navigate]);
 
   const handleLogin = async (e) => {
     e.preventDefault();
+    if (submitting) return;
+    setSubmitting(true);
     try {
-      await api('/auth/login', { method: 'POST', body: { email, password } });
-      await checkUser();
+      const { user, nextRoute } = await login({ email, password });
+      if (isOnboardingComplete(user)) {
+        toast.success('🎉 Welcome back. Happy grinding', { autoClose: 1000 });
+      } else if (!user.gender && !user.fitnessLevel && !user.workoutAim) {
+        toast.success('🏆 Successfully logged in! Welcome mortal');
+      } else {
+        toast.info('🚀 Finish your onboarding');
+      }
+      navigate(nextRoute, { replace: true });
     } catch (error) {
       toast.error(error.message);
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -51,6 +49,7 @@ function LoginForm() {
           type="email"
           label="Email"
           autoComplete="email"
+          slotProps={{ htmlInput: { autoCorrect: 'off', autoCapitalize: 'none', spellCheck: false } }}
           value={email}
           onChange={(e) => setEmail(e.target.value)}
         />
@@ -63,8 +62,13 @@ function LoginForm() {
           show={showPassword}
           onToggleShow={() => setShowPassword(!showPassword)}
         />
-        <Button type="submit" variant="contained" fullWidth sx={{ mt: 3, mb: 2, bgcolor: 'teal', color: 'white' }}>
-          Login
+        <Button
+          type="submit"
+          variant="contained"
+          fullWidth
+          disabled={submitting}
+          sx={{ mt: 3, mb: 2, bgcolor: 'teal', color: 'white' }}>
+          {submitting ? 'Logging in...' : 'Login'}
         </Button>
         <p className="mt-2 text-center text-xs text-slate-400">
           Not registered yet?{' '}

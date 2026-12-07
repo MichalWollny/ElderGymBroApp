@@ -1,36 +1,31 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import { toast } from 'react-toastify';
-import { api } from '../../utils/api';
 import { Box, Button, Modal, Typography } from '@mui/material';
+import { useAuth } from '../../context/AuthProvider';
+import { FITNESS_LEVELS } from '../../data/profileChoices';
+import { getAdjacentSteps } from '../../data/onboarding';
 import setgrind from '../../assets/images/setgrind.avif';
 import beginner from '../../assets/images/beginner.avif';
 import intermediate from '../../assets/images/intermediate.avif';
 import advanced from '../../assets/images/advanced.avif';
 import { BackLink, OnboardingSteps } from '../../assets/components/Navigation';
 
-const cards = [
-  { name: 'Beginner', level: 'beginner', image: beginner, perWeek: '3×', motto: 'Strengthening tributes' },
-  {
-    name: 'Intermediate',
-    level: 'intermediate',
-    image: intermediate,
-    perWeek: '4-5×',
-    motto: 'A ritual of unleashing',
-  },
-  { name: 'Advanced', level: 'advanced', image: advanced, perWeek: '5-6×', motto: 'Echoes of my power in your veins!' },
-];
-
+const levelImages = { beginner, intermediate, advanced };
+const cards = FITNESS_LEVELS.map((item) => ({ ...item, image: levelImages[item.value] }));
 const buttonSx = { color: 'white', mt: 1, textTransform: 'none' };
 
 function SetYourGrind() {
+  const { pathname } = useLocation();
+  const { prev, next } = getAdjacentSteps(pathname);
+  const { updateProfile } = useAuth();
   const navigate = useNavigate();
   const [selected, setSelected] = useState(null);
 
   const handleChoose = async () => {
     try {
-      await api('/profile/me/fitnessLevel', { method: 'PATCH', body: { fitnessLevel: selected.level } });
-      navigate('/whatsyourgoal');
+      await updateProfile({ fitnessLevel: selected.value });
+      navigate(next);
     } catch {
       toast.error('Could not save your level');
     }
@@ -38,7 +33,7 @@ function SetYourGrind() {
 
   return (
     <div className="min-h-svh bg-linear-to-br from-black to-blue-950 text-gray-200">
-      <BackLink to="/startyourjourney" />
+      <BackLink to={prev} />
       <div className="flex flex-row justify-center">
         <h2 className="font-cthulhumbus bg-linear-to-br from-white to-gray-400 bg-clip-text p-2 text-center text-2xl/tight font-medium text-transparent sm:text-3xl/9 md:text-4xl/10">
           Set Your Grind
@@ -50,12 +45,12 @@ function SetYourGrind() {
       <div className="grid grid-cols-1 gap-3 p-5 sm:grid-cols-2 lg:grid-cols-3">
         {cards.map((card) => (
           <div
-            key={card.name}
+            key={card.value}
             className="mx-auto max-w-xs transform cursor-pointer overflow-hidden rounded-sm border-teal-800 bg-linear-to-tr from-gray-900 via-pink-900 to-zinc-900 object-cover text-gray-800 shadow-lg transition duration-500 hover:scale-105"
             onClick={() => setSelected(card)}>
-            <img className="h-36 w-96 object-cover" src={card.image} alt={card.name} />
+            <img className="h-36 w-96 object-cover" src={card.image} alt={card.label} />
             <div className="px-6 py-2 text-center">
-              <div className="font-cthulhumbus text-lg font-bold text-teal-500">{card.name}</div>
+              <div className="font-cthulhumbus text-lg font-bold text-teal-500">{card.label}</div>
             </div>
           </div>
         ))}
@@ -88,11 +83,11 @@ function SetYourGrind() {
                   color: '#81E6D9',
                   textAlign: 'center',
                 }}>
-                {selected.name}
+                {selected.label}
               </Typography>
               <img
                 src={selected.image}
-                alt={selected.name}
+                alt={selected.label}
                 style={{ width: '100%', maxHeight: '15rem', objectFit: 'cover', borderRadius: '5px' }}
               />
               <Typography

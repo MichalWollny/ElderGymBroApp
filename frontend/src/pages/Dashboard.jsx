@@ -1,8 +1,6 @@
-import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { toast } from 'react-toastify';
 import { useAuth } from '../context/AuthProvider';
-import { api } from '../utils/api';
 import Carousel from '../assets/components/Carousel';
 import { workoutImage } from '../utils/images';
 import firstLoginImage from '../assets/images/firstlogin.avif';
@@ -15,44 +13,33 @@ const otherCultists = [
   { image: weekendWorkoutImage, heading: 'Walter', subheading: 'Weekend Workout Cultist' },
 ];
 
-const today = () => new Date().toISOString().slice(0, 10);
-
-const Dashboard = ({ workouts }) => {
-  const { userData, setUserData, checkUser } = useAuth();
+const Dashboard = () => {
+  const { userData, workouts, selectWorkout, startWorkout } = useAuth();
   const navigate = useNavigate();
-  // Local pick wins over userData, which the refresh below may overwrite with an older value
-  const [pickedId, setPickedId] = useState(null);
 
-  // Pick up karma and progress earned since the last visit
-  useEffect(() => {
-    checkUser();
-  }, [checkUser]);
-
+  const activeId = userData.activeWorkoutId ?? userData.workoutSession?.activeWorkoutId;
   const selectedIndex = Math.max(
     0,
-    workouts.findIndex((w) => w.id === (pickedId ?? Number(userData.activeWorkoutId))),
+    workouts.findIndex((w) => w.id === activeId),
   );
   const activeWorkout = workouts[selectedIndex];
-  const doneToday =
-    userData.progressTracking
-      ?.find((t) => t.workoutId === activeWorkout?.id)
-      ?.progress.find((d) => d.day.slice(0, 10) === today())?.exercisesOfTheDay.length ?? 0;
-  const workoutCompleted = activeWorkout && doneToday >= activeWorkout.exercises.length;
+  const session = userData.workoutSession;
+  const workoutCompleted = Boolean(session && activeWorkout && session.activeWorkoutId === activeWorkout.id && session.isCompleted);
 
-  const selectWorkout = async (index) => {
-    const workoutId = workouts[index].id;
-    setPickedId(workoutId);
-    setUserData((user) => ({ ...user, activeWorkoutId: String(workoutId) }));
+  const handleSelectWorkout = async (index) => {
+    const workoutId = workouts[index]?.id;
+    if (!workoutId) return;
     try {
-      await api('/me/workouttracking/setActiveWorkout', { method: 'PATCH', body: { workoutId } });
+      await selectWorkout(workoutId);
     } catch {
       toast.error('Could not save your workout choice');
     }
   };
 
-  const startWorkout = async () => {
+  const handleStartWorkout = async () => {
+    if (!activeWorkout) return;
     try {
-      await api('/me/workouttracking/addWorkoutProgress', { method: 'POST', body: { workoutId: activeWorkout.id } });
+      await startWorkout(activeWorkout.id);
       navigate('/userworkout');
     } catch {
       toast.error('Could not start the workout');
@@ -77,7 +64,7 @@ const Dashboard = ({ workouts }) => {
                 <Carousel
                   className="max-w-full"
                   initialSlide={selectedIndex}
-                  beforeChange={(_, next) => selectWorkout(next)}>
+                  beforeChange={(_, next) => handleSelectWorkout(next)}>
                   {workouts.map((workout) => (
                     <div key={workout.id} className="carousel-item flex flex-col items-center px-2">
                       <img src={workoutImage(workout.name)} alt={workout.name} className="rounded-t-lg shadow-lg" />
@@ -95,14 +82,18 @@ const Dashboard = ({ workouts }) => {
         {activeWorkout &&
           (workoutCompleted ? (
             <div className="font-cthulhumbus mb-2 w-4/5 rounded-md border-2 border-pink-800 bg-linear-to-tr from-gray-900 via-pink-900 to-zinc-900 p-4 text-center text-2xl">
-              <span className="text-xl">Your workout for the day is complete!</span> <br />
+              <span className="text-xl">
+                Your workout{session?.splitDay ? ` (Day ${session.splitDay})` : ''} for the day is complete!
+              </span>{' '}
+              <br />
               <span>Cthulhu is pleased!</span>
             </div>
           ) : (
             <button
+              type="button"
               className="rounded-md border-2 border-pink-800 bg-linear-to-tr from-gray-900 via-pink-900 to-zinc-900 p-3 text-center"
-              onClick={startWorkout}>
-              Start Workout
+              onClick={handleStartWorkout}>
+              Start Workout{session?.splitDay && session.activeWorkoutId === activeWorkout.id ? ` (Day ${session.splitDay})` : ''}
             </button>
           ))}
 
@@ -117,7 +108,7 @@ const Dashboard = ({ workouts }) => {
           <Carousel centerPadding="30%">
             {otherCultists.map((card) => (
               <div key={card.heading} className="carousel-item">
-                <img src={card.image} alt={card.heading} className="mx-auto rounded-lg" />
+                <img src={card.image} alt={card.heading} loading="lazy" className="mx-auto rounded-lg" />
                 <h3 className="text-center text-xl font-medium">{card.heading}</h3>
                 <p className="text-center text-sm">{card.subheading}</p>
               </div>

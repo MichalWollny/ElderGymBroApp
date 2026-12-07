@@ -1,11 +1,10 @@
-import { useDeferredValue, useEffect, useState } from 'react';
+import { useDeferredValue, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { Alert, Backdrop, Button, CircularProgress, LinearProgress, TextField, Typography } from '@mui/material';
 import { toast } from 'react-toastify';
 import { ZxcvbnFactory } from '@zxcvbn-ts/core';
 import * as zxcvbnCommonPackage from '@zxcvbn-ts/language-common';
 import * as zxcvbnEnPackage from '@zxcvbn-ts/language-en';
-import * as zxcvbnDePackage from '@zxcvbn-ts/language-de';
 import { matcherPwnedFactory } from '@zxcvbn-ts/matcher-pwned';
 import { useRedirectIfLoggedIn } from '../context/AuthProvider';
 import { api } from '../utils/api';
@@ -16,7 +15,6 @@ const zxcvbn = new ZxcvbnFactory(
     dictionary: {
       ...zxcvbnCommonPackage.dictionary,
       ...zxcvbnEnPackage.dictionary,
-      ...zxcvbnDePackage.dictionary,
     },
     graphs: zxcvbnCommonPackage.adjacencyGraphs,
     useLevenshteinDistance: true,
@@ -26,12 +24,24 @@ const zxcvbn = new ZxcvbnFactory(
 );
 
 const usePasswordStrength = (password) => {
-  const [result, setResult] = useState(null);
+  const [state, setState] = useState({ password: '', result: null });
   const deferredPassword = useDeferredValue(password);
   useEffect(() => {
-    zxcvbn.checkAsync(deferredPassword).then(setResult);
+    if (!deferredPassword) return;
+    let cancelled = false;
+    zxcvbn
+      .checkAsync(deferredPassword)
+      .then((res) => {
+        if (!cancelled) setState({ password: deferredPassword, result: res });
+      })
+      .catch(() => {
+        if (!cancelled) setState({ password: deferredPassword, result: zxcvbn.check(deferredPassword) });
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [deferredPassword]);
-  return result;
+  return password ? (state.password === deferredPassword ? state.result : null) : null;
 };
 
 // zxcvbn score 0-4 -> MUI color
@@ -40,26 +50,39 @@ const strengthColors = ['error', 'error', 'warning', 'info', 'success'];
 function RegisterForm() {
   useRedirectIfLoggedIn();
   const navigate = useNavigate();
+  const redirectTimerRef = useRef(null);
   const [formData, setFormData] = useState({ username: '', email: '', password: '', confirmPassword: '' });
   const [showPassword, setShowPassword] = useState(false);
   const [registered, setRegistered] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const result = usePasswordStrength(formData.password);
+
+  useEffect(() => () => clearTimeout(redirectTimerRef.current), []);
+
+  const goToLogin = () => {
+    clearTimeout(redirectTimerRef.current);
+    navigate('/login');
+  };
 
   const handleChange = (e) => setFormData({ ...formData, [e.target.name]: e.target.value });
 
   const handleRegister = async (e) => {
     e.preventDefault();
+    if (submitting) return;
     if (formData.password !== formData.confirmPassword) return toast.error('🙅‍♂ Passwords do not match.');
     if (!result || result.score < 3) return toast.error('🙅‍♂ We do not approve your weak password!');
 
+    setSubmitting(true);
     try {
       const { username, email, password } = formData;
       await api('/auth/register', { method: 'POST', body: { username, email, password } });
       toast.success('🫱🏼‍🫲🏾 Welcome new member of the cult!');
       setRegistered(true);
-      setTimeout(() => navigate('/login'), 3000);
+      redirectTimerRef.current = setTimeout(() => navigate('/login'), 3000);
     } catch (error) {
       toast.error(error.message);
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -79,6 +102,7 @@ function RegisterForm() {
           label="Username"
           autoComplete="username"
           name="username"
+          slotProps={{ htmlInput: { autoCorrect: 'off', autoCapitalize: 'none', spellCheck: false } }}
           value={formData.username}
           onChange={handleChange}
         />
@@ -89,6 +113,7 @@ function RegisterForm() {
           label="Email"
           autoComplete="email"
           name="email"
+          slotProps={{ htmlInput: { autoCorrect: 'off', autoCapitalize: 'none', spellCheck: false } }}
           value={formData.email}
           onChange={handleChange}
         />
@@ -116,8 +141,13 @@ function RegisterForm() {
           value={formData.confirmPassword}
           {...passwordProps}
         />
-        <Button type="submit" variant="contained" fullWidth sx={{ mt: 3, mb: 2, bgcolor: 'teal', color: 'white' }}>
-          Register
+        <Button
+          type="submit"
+          variant="contained"
+          fullWidth
+          disabled={submitting}
+          sx={{ mt: 3, mb: 2, bgcolor: 'teal', color: 'white' }}>
+          {submitting ? 'Registering...' : 'Register'}
         </Button>
         <p className="mt-2 text-center text-xs text-slate-400">
           Already have an account?{' '}
@@ -126,7 +156,7 @@ function RegisterForm() {
           </Link>
         </p>
       </form>
-      <Backdrop sx={{ color: '#fff', zIndex: 99 }} open={registered} onClick={() => navigate('/login')}>
+      <Backdrop sx={{ color: '#fff', zIndex: 99 }} open={registered} onClick={goToLogin}>
         <div style={{ textAlign: 'center' }}>
           <Typography
             variant="h3"

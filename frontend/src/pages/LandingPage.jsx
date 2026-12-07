@@ -1,7 +1,7 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { motion, useMotionTemplate } from 'framer-motion';
-import { FiArrowRight } from 'react-icons/fi';
+import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import landingPageImage from '../assets/images/landingPage.avif';
 import avatarImage from '../assets/images/avatar.avif';
 import avatarImage2 from '../assets/images/avatar2.avif';
@@ -47,16 +47,22 @@ const LandingPage = () => {
         </h1>
       </div>
 
-      <img src={landingPageImage} alt="Landing Page Image" className="w-4/5 md:max-h-[50svh] md:w-auto" />
+      <img
+        src={landingPageImage}
+        alt="Landing Page Image"
+        fetchPriority="high"
+        className="w-4/5 md:max-h-[50svh] md:w-auto"
+      />
       <div className="relative z-10 flex flex-col items-center">
         <motion.button
+          type="button"
           style={{ border, boxShadow }}
           whileHover={{ scale: 1.015 }}
           whileTap={{ scale: 0.985 }}
           className="group relative flex w-fit items-center gap-1.5 rounded-full bg-gray-950/10 px-4 py-2 text-gray-50 transition-colors hover:bg-gray-950/50"
           onClick={() => navigate('/register')}>
           Join the Cult
-          <FiArrowRight className="transition-transform group-hover:-rotate-45 group-active:-rotate-12" />
+          <ArrowForwardIcon fontSize="small" className="transition-transform group-hover:-rotate-45 group-active:-rotate-12" />
         </motion.button>
         <p className="mt-4 text-xs text-slate-400">
           Already have an account?{' '}
@@ -78,11 +84,9 @@ const LandingPage = () => {
 };
 
 const Card = ({ handleShuffle, testimonial, position, imgUrl, author }) => {
-  const mousePosRef = useRef(0);
-
-  const onDragEnd = (e) => {
-    if (mousePosRef.current - e.clientX > 150) handleShuffle();
-    mousePosRef.current = 0;
+  // Use Framer Motion's drag info.offset.x so swiping works on both mouse and touch screens
+  const onDragEnd = (_, info) => {
+    if (info.offset.x < -120) handleShuffle();
   };
 
   const x = { front: '0%', middle: '33%', back: '66%' }[position];
@@ -98,7 +102,6 @@ const Card = ({ handleShuffle, testimonial, position, imgUrl, author }) => {
       dragElastic={0.35}
       dragListener={draggable}
       dragConstraints={{ top: 0, left: 0, right: 0, bottom: 0 }}
-      onDragStart={(e) => (mousePosRef.current = e.clientX)}
       onDragEnd={onDragEnd}
       transition={{ duration: 0.35 }}
       className={`absolute top-0 left-0 grid h-[450px] w-[350px] place-content-center space-y-6 rounded-2xl border-2 border-slate-700 bg-slate-800/20 p-6 shadow-xl backdrop-blur-md select-none ${
@@ -107,6 +110,7 @@ const Card = ({ handleShuffle, testimonial, position, imgUrl, author }) => {
       <img
         src={imgUrl}
         alt={`Image of ${author}`}
+        loading="lazy"
         className="pointer-events-none mx-auto size-32 rounded-full border-2 border-slate-700 bg-slate-200 object-cover"
       />
       <span className="text-center text-2xl text-slate-400 italic">&quot;{testimonial}&quot;</span>

@@ -1,8 +1,7 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { Routes, Route, useLocation } from 'react-router';
 import { Slide, ToastContainer, toast } from 'react-toastify';
-import { api, backendReady } from './utils/api';
-import { useAuth } from './context/AuthProvider';
+import { backendReady } from './utils/api';
 import LandingPage from './pages/LandingPage';
 import Profile from './pages/Profile';
 import StartYourJourney from './pages/onboarding/StartYourJourney';
@@ -17,22 +16,19 @@ import LoginForm from './pages/LoginForm';
 import NotFound from './pages/NotFound';
 import Dashboard from './pages/Dashboard';
 import GenderWar from './pages/onboarding/GenderWar';
-import ProgressTracker from './pages/ProgressTracker';
 import UserBar from './assets/components/UserBar';
-import UserWorkout from './pages/UserWorkout';
 import PrivateRoute from './utils/PrivateRoute';
 import AccessDeniedPage from './pages/AccessDeniedPage';
 
-// Code-split: the password-strength dictionaries are ~1.5 MB and only needed here
+// Code-split heavy route chunks (zxcvbn dictionaries, chart.js, confetti)
 const RegisterForm = lazy(() => import('./pages/RegisterForm'));
+const ProgressTracker = lazy(() => import('./pages/ProgressTracker'));
+const UserWorkout = lazy(() => import('./pages/UserWorkout'));
 
 function App() {
-  const [workouts, setWorkouts] = useState([]);
   const { pathname } = useLocation();
   const showUserBar = ['/home', '/workouts', '/trophys', '/progress'].includes(pathname);
   const showBottomNav = showUserBar || pathname === '/profile';
-
-  const { isLoggedIn } = useAuth();
 
   // Tell the user while Render wakes up, but stay quiet if the backend answers right away
   useEffect(() => {
@@ -47,14 +43,6 @@ function App() {
     backendReady.then(() => clearTimeout(timer));
     return () => clearTimeout(timer);
   }, []);
-
-  // Fetch the workouts once logged in; the backend marks them immutable, so repeat visits hit the browser cache
-  useEffect(() => {
-    if (!isLoggedIn) return;
-    api('/hardcodedworkouts')
-      .then(setWorkouts)
-      .catch(() => toast.error('Could not load the workouts'));
-  }, [isLoggedIn]);
 
   return (
     <>
@@ -78,17 +66,17 @@ function App() {
           <Route path="/accessdenied" element={<AccessDeniedPage />} />
 
           <Route element={<PrivateRoute />}>
-            <Route path="/home" element={<Dashboard workouts={workouts} />} />
+            <Route path="/home" element={<Dashboard />} />
             <Route path="/profile" element={<Profile />} />
             <Route path="/trophys" element={<Trophys />} />
-            <Route path="/workouts" element={<Workouts workouts={workouts} />} />
+            <Route path="/workouts" element={<Workouts />} />
             <Route path="/progress" element={<ProgressTracker />} />
             <Route path="/setup" element={<SetUp />} />
             <Route path="/startyourjourney" element={<StartYourJourney />} />
             <Route path="/whatsyourgoal" element={<WhatsYourGoal />} />
             <Route path="/setyourgrind" element={<SetYourGrind />} />
             <Route path="/gender" element={<GenderWar />} />
-            <Route path="/userworkout" element={<UserWorkout workouts={workouts} />} />
+            <Route path="/userworkout" element={<UserWorkout />} />
           </Route>
 
           <Route path="*" element={<NotFound />} />

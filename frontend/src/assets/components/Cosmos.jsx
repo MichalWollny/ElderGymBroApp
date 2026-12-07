@@ -1,6 +1,4 @@
-import { useEffect } from 'react';
-import { Canvas } from '@react-three/fiber';
-import { Stars } from '@react-three/drei';
+import { useEffect, useRef } from 'react';
 import { animate, motion, useMotionTemplate, useMotionValue } from 'framer-motion';
 import { Container, IconButton, InputAdornment, TextField } from '@mui/material';
 import Visibility from '@mui/icons-material/Visibility';
@@ -24,11 +22,68 @@ export const useAurora = () => {
   return { color, backgroundImage };
 };
 
-export const Starfield = () => (
-  <Canvas style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', pointerEvents: 'none' }}>
-    <Stars radius={50} count={2500} factor={4} fade speed={2} />
-  </Canvas>
-);
+// Lightweight 2D canvas starfield replacing ~900 KB of Three.js/WebGL for a decorative backdrop.
+export const Starfield = () => {
+  const canvasRef = useRef(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    let rafId = 0;
+    let width = 0;
+    let height = 0;
+
+    const stars = Array.from({ length: 180 }, () => ({
+      x: Math.random(),
+      y: Math.random(),
+      r: 0.6 + Math.random() * 1.4,
+      phase: Math.random() * Math.PI * 2,
+      speed: 0.4 + Math.random() * 1.2,
+    }));
+
+    const resize = () => {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      width = canvas.clientWidth || window.innerWidth;
+      height = canvas.clientHeight || window.innerHeight;
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+
+    const draw = (time) => {
+      ctx.clearRect(0, 0, width, height);
+      const t = time * 0.001;
+      for (const s of stars) {
+        const alpha = reduceMotion ? 0.65 : 0.25 + 0.75 * (0.5 + 0.5 * Math.sin(t * s.speed + s.phase));
+        ctx.fillStyle = `rgba(255, 255, 255, ${alpha.toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(s.x * width, s.y * height, s.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      if (!reduceMotion) rafId = requestAnimationFrame(draw);
+    };
+
+    resize();
+    window.addEventListener('resize', resize);
+    rafId = requestAnimationFrame(draw);
+    return () => {
+      cancelAnimationFrame(rafId);
+      window.removeEventListener('resize', resize);
+    };
+  }, []);
+
+  return (
+    <canvas
+      ref={canvasRef}
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-0 size-full"
+    />
+  );
+};
 
 // Full-height starry page with a centred form column (login / register).
 export const AuthLayout = ({ title, children }) => {
@@ -68,7 +123,8 @@ export const PasswordField = ({ show, onToggleShow, ...props }) => (
         endAdornment: (
           <InputAdornment position="end">
             <IconButton
-              aria-label="toggle password visibility"
+              aria-label={show ? 'Hide password' : 'Show password'}
+              aria-pressed={show}
               onClick={onToggleShow}
               onMouseDown={(e) => e.preventDefault()}>
               {show ? <VisibilityOff /> : <Visibility />}
